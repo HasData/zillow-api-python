@@ -1,0 +1,31 @@
+# Publishes to PyPI on a version tag with OIDC trusted publishing, no stored token.
+# One-time setup on pypi.org: project zillow-api-s, Publishing, GitHub,
+# repo HasData/zillow-api-python, workflow publish.yml.
+
+name: publish
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Set version from the tag
+        run: echo "__version__ = '${GITHUB_REF_NAME#v}'" > zillow_api/__version__.py
+      - name: Run the tests
+        run: |
+          pip install requests
+          python -m unittest discover -s tests
+      - name: Build the wheel and sdist
+        run: pipx run build
+      - uses: pypa/gh-action-pypi-publish@release/v1

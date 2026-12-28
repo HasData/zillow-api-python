@@ -1,4 +1,3 @@
 from .__version__ import __version__
 
-# Add User-Agent identifying sdk
-default_headers = {"User-Agent": f"ScrapeitCloudZillowSDK-Python/{__version__}"}
+default_headers = {'User-Agent': f'HasData-zillow-python/{__version__}'}
