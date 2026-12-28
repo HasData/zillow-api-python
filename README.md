@@ -1,98 +1,125 @@
-# Zillow Scraper API (Python)
+# Zillow Scraper API for Python
+
+Search Zillow listings and get full property details as JSON with the [Zillow Scraper API](https://hasdata.com/apis/zillow-api?utm_source=github&utm_medium=syndication&utm_campaign=zillow-api-python) from HasData.
+
+[Get an API key](https://app.hasdata.com/sign-up?utm_source=github&utm_medium=syndication&utm_campaign=zillow-api-python) | [API documentation](https://docs.hasdata.com/apis/zillow/listing?utm_source=github&utm_medium=syndication&utm_campaign=zillow-api-python)
 
 > HasData is an independent service and is not affiliated with, endorsed by, or sponsored by Zillow Group, Inc. Zillow is a trademark of its respective owner.
 
-## Getting real estate data from Zillow.com
-
-Zillow.com is a large online real estate marketplace where you can find properties for sale or rent. Using our Zillow Scraper API or [No-Code Scraper](https://hasdata.com/scrapers/zillow) for Zillow.com, you can retrieve public real estate listings based on specific search parameters.
-
-With our API, you can collect up-to-date public real estate data without managing rotating proxies, JavaScript rendering, and the other difficulties you'd otherwise handle during development.
-
-It makes it easy to get data such as a full address, coordinates (longitude and latitude), price, property description, and many other characteristics of a property, such as the number of bedrooms and bathrooms.
-
 ## Install
 
-`pip install zillow-api-s`
+```bash
+pip install zillow-api-s
+```
 
-## API Key
-
-To use the API, you need an API key. You can get an API key and some credits for free by signing up on [HasData](https://hasdata.com/).
-
-## Using
-
-To understand how to use the API, look at this example:
+## Quick start
 
 ```python
 from zillow_api import ZillowAPI
 
-zillow_api_client = ZillowAPI("INSERT_YOUR_API_KEY")
+client = ZillowAPI("YOUR_API_KEY")
 
-search_result = zillow_api_client.search(
-	params={
-		"keyword": "new york, ny",
-		"type": "forSale",
-		"price[min]": 1000000,
-		"price[max]": 2000000,
-		"homeTypes": ["house", "apartment"]
-	}
-)
+result = client.search({
+    "keyword": "New York, NY",
+    "type": "forSale",
+    "price[min]": 1000000,
+    "price[max]": 2000000,
+    "homeTypes": ["house", "apartment"],
+})
 
-print(search_result)
+for listing in result.get("properties", []):
+    print(listing.get("price"), listing.get("addressRaw"), listing["url"])
 ```
 
-In the API, there are both required and optional request parameters that you can use to customize your search. Here's an overview of the difference between the two:
+## Methods and parameters
 
-1. Required Parameters:
-- `keyword` (string): This parameter is required and is used to specify the keyword used to search for listings. It represents the search query or location you want to retrieve listings for.
-- `type` (enum): This parameter is required and determines the type of listing you want to retrieve. The possible values are: forSale, forRent, or sold.
+| Method | What it does |
+| --- | --- |
+| `search(params)` | Searches listings by location and filters |
+| `property(params)` | Returns one property by its `url`: price history, tax history, Zestimate, schools, agent, description and photos |
 
-2. Optional Parameters:
-- `sort` (enum): This parameter allows you to specify the sorting option for the search results. It is an optional parameter, and the possible values include various sorting criteria such as verifiedSource, homesForYou, priceHighToLow, and more.  
-- `price` (object): This parameter allows you to filter listings based on the price range. It is an optional parameter consisting of min and max values representing the minimum and maximum price of the listing.  
-- `beds` (object): This parameter enables you to filter listings based on the number of bedrooms. It is optional and includes min and max values to define the minimum and maximum number of bedrooms.  
-- `baths` (object): Similar to beds, this parameter allows you to filter listings based on the number of bathrooms. It is optional and includes min and max values to define the minimum and maximum number of bathrooms.
-- Several other optional parameters are available, such as yearBuilt, lotSize, squareFeet, homeTypes, etc.
-
-You can narrow your search criteria using these additional options and get listings that meet your requirements. For example, to include or exclude certain features, set price ranges, specify the number of bedrooms or bathrooms, and more.
-
-You can also retrieve data for a specific property using the following function:
+Get one property:
 
 ```python
-from zillow_api import ZillowAPI
+result = client.property({"url": "https://www.zillow.com/homedetails/301-E-79th-St-APT-23S-New-York-NY-10075/31543731_zpid/"})
 
-zillow_api_client = ZillowAPI("INSERT_YOUR_API_KEY")
-
-property_result = zillow_api_client.property(
-	params={
-		"url": "https://www.zillow.com/homedetails/301-E-79th-St-APT-23S-New-York-NY-10075/31543731_zpid/"
-	}
-)
-
-print(property_result)
+print(result.get("property"))
 ```
 
-You can learn more about the additional options and response format on [the documentation page](https://docs.hasdata.com/apis/zillow/listing).
+Add `"extractAgentEmails": True` to also look for the agent's email. It costs extra credits.
 
-## Use cases
+Parameters of `search`:
 
-Our Zillow Scraper API has many use cases for developers, businesses, and individuals in the real estate industry. For example, you can gather data on real estate trends, market values, and property information.
+| Parameter | What it does |
+| --- | --- |
+| `keyword` | Required. Location to search, for example `Austin, TX` |
+| `type` | Required. `forSale`, `forRent` or `sold` |
+| `sort` | `newest`, `priceLowToHigh`, `priceHighToLow`, `homesForYou`, `squareFeet`, `lotSize` and others |
+| `price[min]`, `price[max]` | Price range. `beds`, `baths`, `yearBuilt`, `squareFeet` and `lotSize` work the same way |
+| `homeTypes` | List: `house`, `townhome`, `multiFamily`, `condo`, `lot`, `apartment`, `manufactured` |
+| `listingPublishOptions` | List: `ownerPosted`, `agentListed`, `newConstruction`, `foreclosures`, `auctions`, `foreclosed`, `preForeclosures` |
+| `pets` | List: `allowsLargeDogs`, `allowsSmallDogs`, `allowsCats` |
+| `otherAmenities` | List: `ac`, `pool`, `waterfront`, `onsiteParking`, `inUnitLaundry` and others |
+| `mustHaveGarage`, `singleStoryOnly`, `hide55plusCommunities` | `True` or `False` |
+| `daysOnZillow` | `1`, `7`, `14`, `30`, `90`, `6m`, `12m`, `24m`, `36m` |
+| `keywords` | Extra words to refine the search |
+| `page` | Page number |
 
-You can also use the API to provide location-based services, such as nearby amenities, schools, transportation options, etc. This can help people make informed decisions about the suitability of a property based on its surroundings.
+All parameters are in the documentation: [search](https://docs.hasdata.com/apis/zillow/listing?utm_source=github&utm_medium=syndication&utm_campaign=zillow-api-python) and [property](https://docs.hasdata.com/apis/zillow/property?utm_source=github&utm_medium=syndication&utm_campaign=zillow-api-python).
 
-Using the API to gain insights into market trends, demographics, and real estate statistics is useful for market research firms.
+## Response
 
-## Real estate data extraction with Python
+Shortened:
 
-Python is one of the most popular programming languages for web scraping and data processing. You can build a multifunctional tool for working with and processing real estate data using our Python library.
+```json
+{
+  "requestMetadata": {"id": "9f1c3516-987e-46f5-b621-a0d435c0a632", "status": "ok"},
+  "searchInformation": {"totalResults": 2588},
+  "properties": [
+    {
+      "id": "29394634",
+      "url": "https://www.zillow.com/homedetails/5-Kern-Ramble-St-Austin-TX-78722/29394634_zpid/",
+      "homeType": "SINGLE_FAMILY",
+      "status": "FOR_SALE",
+      "currency": "$",
+      "price": 579000,
+      "rentZestimate": 2598,
+      "daysOnZillow": 1,
+      "area": 1448,
+      "address": {"street": "5 Kern Ramble St", "city": "Austin", "state": "TX", "zipcode": "78722"},
+      "latitude": 30.289158,
+      "longitude": -97.71697,
+      "beds": 2,
+      "baths": 2
+    }
+  ]
+}
+```
 
-## Build it yourself or use our API
+If nothing matches, the result has an `error` key with the reason and no `properties` or `property` key.
 
-If you need to collect public real estate data from Zillow.com and you are writing your own scraper, you have two options:
+## Errors
 
-1. Research the structure of Zillow.com and write your own algorithm to collect data. Here you would manage proxies and JavaScript rendering yourself.
+The client raises `ValueError` with the reason:
 
-2. Use our Zillow Scraper API for Python. You don't need to manage proxies here, since the API already handles them.
+- **401**: the API key is wrong.
+- **422**: a parameter is missing or invalid. The exception also has `validation_errors`, a list with each field and the rule it broke.
+- **429**: too many requests at the same time for your plan. Wait for a running request to finish, then try again.
 
-Everyone decides which option is more suitable based on the project's tasks and its requirements.
+```python
+try:
+    client.search({"type": "forSale"})
+except ValueError as error:
+    print(error)
+    print(getattr(error, "validation_errors", None))
+```
 
-If you want to know more about Zillow scraping, you can read our article about [scraping Zillow in Python](https://hasdata.com/blog/scraping-zillow-using-python).
+Network problems raise the usual `requests` exceptions. A request waits up to 300 seconds. To change that, pass `timeout` to the constructor.
+
+## Free plan
+
+The free plan includes 1,000 credits every month, no credit card required. See [plans and pricing](https://hasdata.com/prices?utm_source=github&utm_medium=syndication&utm_campaign=zillow-api-python).
+
+## License
+
+MIT

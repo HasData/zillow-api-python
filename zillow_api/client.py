@@ -1,78 +1,81 @@
 import requests
-from urllib.parse import urlencode
 
-ZILLOW_LISTING_API = 'https://api.scrape-it.cloud/zillow/listing'
-ZILLOW_PROPERTY_API = 'https://api.scrape-it.cloud/zillow/property'
+from .default_headers import default_headers
+
+ZILLOW_LISTING_API = 'https://api.hasdata.com/scrape/zillow/listing'
+ZILLOW_PROPERTY_API = 'https://api.hasdata.com/scrape/zillow/property'
+
+
+def toQueryValue(value):
+    # The API accepts only lowercase true/false
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+
+    return value
+
+
+def buildQuery(params):
+    query = []
+
+    for name, value in params.items():
+        if isinstance(value, (list, tuple, set)):
+            # Without [] the API rejects a list that has one item
+            key = name if name.endswith('[]') else f'{name}[]'
+            query.extend((key, toQueryValue(item)) for item in value)
+        else:
+            query.append((name, toQueryValue(value)))
+
+    query.append(('source', 'python_sdk'))
+
+    return query
+
 
 class ZillowAPI:
-    def __init__(self, apiKey=None):
+    def __init__(self, apiKey=None, timeout=300):
         if apiKey is None:
             raise ValueError('API Key is not provided')
-        
+
         self.apiKey = apiKey
-    
+        self.timeout = timeout
+
     def handleErrors(self, result, statusCode):
-        if "status" in result and result['status'] and result['status'] == 'error' and 'message' in result:
+        if result.get('status') == 'error' and 'message' in result:
             raise ValueError(result['message'])
-        
+
         if statusCode == 403:
             raise ValueError("You don't have enough API credits to perform this request")
-        
+
         if statusCode == 401:
             raise ValueError('Invalid API Key')
-        
+
         if statusCode == 429:
             raise ValueError('You reached concurrency limit')
-        
+
         if 'errors' in result and len(result['errors']) > 0:
-            error = ValueError('Validation error')
+            details = '; '.join(f"{e.get('field')}: {e.get('message')}" for e in result['errors'])
+            error = ValueError(f'Validation error: {details}')
             error.validation_errors = result['errors']
             raise error
-        
-        if 'requestMetadata' not in result:
-            raise ValueError('Invalid response')
-        
-        if "status" in result['requestMetadata'] and result['requestMetadata']['status'] == 'error':
-            raise ValueError('Invalid response')
-    
+
+        if 'requestMetadata' not in result or result['requestMetadata'].get('status') == 'error':
+            raise ValueError(result.get('errorMessage') or f'Invalid response (HTTP {statusCode})')
+
+    def request(self, url, params):
+        headers = {**default_headers, 'x-api-key': self.apiKey}
+
+        response = requests.get(url, headers=headers, params=buildQuery(params), timeout=self.timeout)
+
+        try:
+            result = response.json()
+        except ValueError:
+            raise ValueError(f'Invalid response (HTTP {response.status_code})') from None
+
+        self.handleErrors(result, response.status_code)
+
+        return result
+
     def search(self, params):
-        url = f"{ZILLOW_LISTING_API}?{urlencode(params, doseq=True)}"
+        return self.request(ZILLOW_LISTING_API, params)
 
-        headers = {
-            'x-api-key': self.apiKey,
-        }
-        
-        requestParams = {
-            'source': 'python_sdk'
-        }
-        
-        response = requests.get(url, headers=headers, params=requestParams)
-        result = response.json()
-
-        self.handleErrors(result, response.status_code)
-        
-        if result['requestMetadata']['status'] == 'ok':
-            return result
-        
-        return result
-    
     def property(self, params):
-        url = f"{ZILLOW_PROPERTY_API}?{urlencode(params)}"
-        
-        headers = {
-            'x-api-key': self.apiKey,
-        }
-        
-        requestParams = {
-            'source': 'python_sdk'
-        }
-        
-        response = requests.get(url, headers=headers, params=requestParams)
-        result = response.json()
-
-        self.handleErrors(result, response.status_code)
-        
-        if result['requestMetadata']['status'] == 'ok':
-            return result
-        
-        return result
+        return self.request(ZILLOW_PROPERTY_API, params)
